@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub Repo File Assistant</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Tailwind Custom Configuration -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        gh: {
+                            bg: '#0d1117',
+                            surface: '#161b22',
+                            border: '#30363d',
+                            hover: '#21262d',
+                            text: '#c9d1d9',
+                            muted: '#8b949e',
+                            accent: '#58a6ff',
+                            green: '#238636',
+                            greenHover: '#2ea043',
+                            red: '#da3633',
+                            redHover: '#f85149',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar ala GitHub Dark */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0d1117;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #30363d;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #484f58;
+        }
+        /* Animasi Toast */
+        @keyframes slideIn {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .toast-enter {
+            animation: slideIn 0.25s ease-out forwards;
+        }
+        /* Mencegah teks di editor menumpuk ke bawah & bisa digeser ke samping */
+        #editorContent {
+            white-space: pre;
+            overflow-x: auto;
+            overflow-y: auto;
+            word-wrap: normal;
+            overflow-wrap: normal;
+            tab-size: 4;
+        }
+    </style>
+</head>
+<body class="bg-gh-bg text-gh-text font-sans min-h-screen flex flex-col antialiased selection:bg-gh-accent/30 selection:text-white">
+
+    <!-- ==================== HEADER ==================== -->
+    <header class="sticky top-0 z-30 bg-gh-surface/95 backdrop-blur border-b border-gh-border">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <!-- Brand -->
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-gh-bg border border-gh-border flex items-center justify-center text-white shrink-0">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <path fill-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" clip-rule="evenodd"/>
+                    </svg>
+                </div>
+                <div class="hidden sm:block">
+                    <h1 class="text-sm sm:text-base font-semibold text-white leading-tight">GitHub Repo Assistant</h1>
+                    <p class="text-[11px] text-gh-muted">Kelola file repo langsung dari browser</p>
+                </div>
+            </div>
+
+            <!-- User Status & Logout (tampil saat sudah login) -->
+            <div id="headerUser" class="hidden items-center gap-3">
+                <div class="flex items-center gap-2 bg-gh-bg border border-gh-border rounded-full pl-1.5 pr-3 py-1">
+                    <img id="userAvatar" src="" alt="Avatar" class="w-6 h-6 rounded-full border border-gh-border" onerror="this.src='https://placehold.co/40x40/21262d/c9d1d9?text=GH'">
+                    <span id="userLogin" class="text-xs font-medium text-white"></span>
+                    <span class="w-2 h-2 rounded-full bg-emerald-400" title="Terhubung"></span>
+                </div>
+                <button id="btnLogout" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-gh-border bg-gh-hover hover:bg-gh-red hover:border-gh-red text-gh-text hover:text-white transition-colors">
+                    Logout
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== MAIN CONTENT ==================== -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+        <!-- VIEW 1: LOGIN DENGAN PERSONAL ACCESS TOKEN (PAT) -->
+        <section id="loginView" class="max-w-md mx-auto mt-6 sm:mt-12">
+            <div class="bg-gh-surface border border-gh-border rounded-xl p-6 sm:p-8 shadow-xl">
+                <div class="text-center mb-6">
+                    <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-gh-bg border border-gh-border flex items-center justify-center text-gh-accent">
+                        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
+                        </svg>
+                    </div>
+                    <h2 class="text-xl font-semibold text-white">Masuk ke GitHub</h2>
+                    <p class="text-sm text-gh-muted mt-1.5">
+                        Masukkan Personal Access Token (PAT) dengan izin <code class="px-1.5 py-0.5 rounded bg-gh-bg text-gh-accent font-mono text-xs">repo</code>.
+                    </p>
+                </div>
+
+                <form id="loginForm" class="space-y-4">
+                    <div>
+                        <label for="tokenInput" class="block text-xs font-medium text-gh-text mb-1.5">Personal Access Token (PAT)</label>
+                        <div class="relative">
+                            <input type="password" id="tokenInput" required placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+                                class="w-full bg-gh-bg border border-gh-border rounded-lg pl-3.5 pr-11 py-2.5 text-sm font-mono text-white placeholder-gh-muted/60 focus:outline-none focus:border-gh-accent focus:ring-1 focus:ring-gh-accent transition">
+                            <button type="button" id="toggleTokenVis" title="Tampilkan/Sembunyikan Token"
+                                class="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-gh-muted hover:text-white rounded-md transition">
+                                <svg id="eyeIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="btnLogin"
+                        class="w-full bg-gh-green hover:bg-gh-greenHover text-white font-medium text-sm py-2.5 px-4 rounded-lg transition flex items-center justify-center gap-2 disabled:opacity-60">
+                        <span>Hubungkan Akun</span>
+                    </button>
+                </form>
+
+                <!-- Catatan Keamanan -->
+                <div class="mt-6 p-3.5 rounded-lg bg-gh-bg border border-gh-border flex gap-3 items-start">
+                    <svg class="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
+                    </svg>
+                    <p class="text-xs text-gh-muted leading-relaxed">
+                        <strong class="text-gh-text">100% Client-Side & Aman:</strong> Token hanya disimpan sementara di <code class="text-gh-text">sessionStorage</code> browser Anda dan tidak dikirim ke server lain selain API resmi GitHub.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW 2: DASHBOARD EXPLORER -->
+        <section id="appView" class="hidden space-y-5">
+
+            <!-- Toolbar: Pilih Repo, Branch, & Aksi -->
+            <div class="bg-gh-surface border border-gh-border rounded-xl p-4 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
+                    <!-- Select Repo -->
+                    <div>
+                        <label for="repoSelect" class="block text-xs font-medium text-gh-muted mb-1.5">Repository</label>
+                        <select id="repoSelect" class="w-full bg-gh-bg border border-gh-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-gh-accent">
+                            <option value="">Memuat repository...</option>
+                        </select>
+                    </div>
+                    <!-- Select Branch -->
+                    <div>
+                        <label for="branchSelect" class="block text-xs font-medium text-gh-muted mb-1.5">Branch</label>
+                        <select id="branchSelect" disabled class="w-full bg-gh-bg border border-gh-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-gh-accent disabled:opacity-50">
+                            <option value="">Pilih repo terlebih dahulu</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="btnRefresh" disabled title="Muat Ulang"
+                        class="px-3 py-2 text-sm font-medium rounded-lg border border-gh-border bg-gh-hover hover:bg-gh-border text-gh-text transition flex items-center gap-1.5 disabled:opacity-50">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
+                        </svg>
+                        <span class="hidden sm:inline">Refresh</span>
+                    </button>
+                    <button id="btnOpenNewFile" disabled
+                        class="px-3.5 py-2 text-sm font-medium rounded-lg border border-gh-border bg-gh-hover hover:bg-gh-border text-white transition flex items-center gap-1.5 disabled:opacity-50">
+                        <svg class="w-4 h-4 text-gh-accent" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+                        </svg>
+                        <span>File Baru</span>
+                    </button>
+                    <button id="btnOpenUpload" disabled
+                        class="px-3.5 py-2 text-sm font-medium rounded-lg bg-gh-green hover:bg-gh-greenHover text-white transition flex items-center gap-1.5 disabled:opacity-50">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+                        </svg>
+                        <span>Upload File</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Breadcrumb & File Explorer Card -->
+            <div class="bg-gh-surface border border-gh-border rounded-xl overflow-hidden">
+                <!-- Breadcrumb Header -->
+                <div class="px-4 py-3 border-b border-gh-border bg-gh-bg/50 flex flex-wrap items-center justify-between gap-2">
+                    <nav id="breadcrumb" class="flex items-center flex-wrap gap-1 text-sm font-mono">
+                        <span class="text-gh-muted">Pilih repository untuk melihat isi file.</span>
+                    </nav>
+                    <span id="itemCount" class="text-xs text-gh-muted"></span>
+                </div>
+
+                <!-- Loading Bar -->
+                <div id="loadingBar" class="hidden py-12 text-center">
+                    <div class="inline-block w-7 h-7 border-2 border-gh-border border-t-gh-accent rounded-full animate-spin"></div>
+                    <p class="text-xs text-gh-muted mt-3">Mengambil data dari GitHub...</p>
+                </div>
+
+                <!-- File Table / List -->
+                <div id="fileListContainer" class="divide-y divide-gh-border">
+                    <div class="py-12 px-4 text-center text-sm text-gh-muted">
+                        Silakan pilih repository di atas untuk mulai mengelola file.
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ==================== MODAL: EDIT / BUAT FILE ==================== -->
+    <div id="editorModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+        <div class="bg-gh-surface border border-gh-border rounded-xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+            <!-- Header Modal -->
+            <div class="px-4 sm:px-6 py-3.5 border-b border-gh-border flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <h3 id="editorTitle" class="text-base font-semibold text-white truncate">Edit File</h3>
+                    <p id="editorSubtitle" class="text-xs font-mono text-gh-muted truncate"></p>
+                </div>
+                <button onclick="closeModal('editorModal')" class="p-1.5 text-gh-muted hover:text-white rounded-lg hover:bg-gh-hover transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Form Editor -->
+            <form id="editorForm" class="flex-1 flex flex-col overflow-hidden p-4 sm:p-5 gap-3">
+                <!-- Input Path (Hanya aktif saat Buat File Baru) -->
+                <div id="newFilePathGroup" class="hidden">
+                    <label for="editorFilePath" class="block text-xs font-medium text-gh-muted mb-1">Nama File / Path Tujuan</label>
+                    <input type="text" id="editorFilePath" placeholder="contoh: index.html atau folder/catatan.md"
+                        class="w-full bg-gh-bg border border-gh-border rounded-lg px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-gh-accent">
+                </div>
+
+                <!-- Textarea Editor + Bar Pencarian -->
+                <div class="flex-1 flex flex-col min-h-[240px]">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                        <label for="editorContent" class="block text-xs font-medium text-gh-muted">Isi File</label>
+                        <!-- Fitur Cari di Isi Teks -->
+                        <div class="flex items-center gap-1.5 w-full sm:w-auto">
+                            <div class="relative flex-1 sm:w-56">
+                                <input type="text" id="editorSearchInput" placeholder="Cari teks di isi file..."
+                                    class="w-full bg-gh-bg border border-gh-border rounded-lg pl-2.5 pr-12 py-1 text-xs font-mono text-white placeholder-gh-muted/70 focus:outline-none focus:border-gh-accent">
+                                <span id="editorSearchCount" class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-mono text-gh-muted pointer-events-none">0/0</span>
+                            </div>
+                            <button type="button" id="btnSearchPrev" title="Sebelumnya"
+                                class="p-1.5 rounded-lg border border-gh-border bg-gh-bg hover:bg-gh-hover text-gh-muted hover:text-white transition shrink-0">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5"/>
+                                </svg>
+                            </button>
+                            <button type="button" id="btnSearchNext" title="Berikutnya (Enter)"
+                                class="p-1.5 rounded-lg border border-gh-border bg-gh-bg hover:bg-gh-hover text-gh-muted hover:text-white transition shrink-0">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    <textarea id="editorContent" spellcheck="false" wrap="off"
+                        class="flex-1 w-full bg-gh-bg border border-gh-border rounded-lg p-3.5 text-xs sm:text-sm font-mono text-gh-text leading-relaxed focus:outline-none focus:border-gh-accent resize-none whitespace-pre overflow-x-auto overflow-y-auto"
+                        placeholder="Ketik isi file di sini..."></textarea>
+                </div>
+
+                <!-- Commit Message & Buttons -->
+                <div class="flex flex-col sm:flex-row sm:items-center gap-3 pt-2 border-t border-gh-border">
+                    <input type="text" id="editorCommitMsg" required placeholder="Pesan commit (misal: Update isi file)"
+                        class="flex-1 bg-gh-bg border border-gh-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-gh-accent">
+                    <div class="flex items-center justify-end gap-2">
+                        <button type="button" onclick="closeModal('editorModal')"
+                            class="px-4 py-2 text-sm font-medium rounded-lg border border-gh-border bg-gh-hover hover:bg-gh-border text-gh-text transition">
+                            Batal
+                        </button>
+                        <button type="submit" id="btnSaveFile"
+                            class="px-4 py-2 text-sm font-medium rounded-lg bg-gh-green hover:bg-gh-greenHover text-white transition flex items-center gap-2 disabled:opacity-60">
+                            <span>Simpan & Commit</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: UPLOAD FILE ==================== -->
+    <div id="uploadModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-gh-surface border border-gh-border rounded-xl w-full max-w-lg shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-gh-border flex items-center justify-between">
+                <h3 class="text-base font-semibold text-white">Upload File ke Repo</h3>
+                <button onclick="closeModal('uploadModal')" class="p-1.5 text-gh-muted hover:text-white rounded-lg hover:bg-gh-hover transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <form id="uploadForm" class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-gh-muted mb-1.5">Pilih File dari Perangkat</label>
+                    <input type="file" id="uploadFileInput" required
+                        class="w-full text-sm text-gh-muted file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-gh-hover file:text-white hover:file:bg-gh-border bg-gh-bg border border-gh-border rounded-lg cursor-pointer">
+                </div>
+                <div>
+                    <label for="uploadTargetPath" class="block text-xs font-medium text-gh-muted mb-1.5">Path / Nama File Tujuan (Opsional)</label>
+                    <input type="text" id="uploadTargetPath" placeholder="Otomatis menggunakan nama file di folder saat ini"
+                        class="w-full bg-gh-bg border border-gh-border rounded-lg px-3 py-2 text-sm font-mono text-white focus:outline-none focus:border-gh-accent">
+                </div>
+                <div>
+                    <label for="uploadCommitMsg" class="block text-xs font-medium text-gh-muted mb-1.5">Pesan Commit</label>
+                    <input type="text" id="uploadCommitMsg" required value="Upload file via GitHub Assistant"
+                        class="w-full bg-gh-bg border border-gh-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-gh-accent">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('uploadModal')"
+                        class="px-4 py-2 text-sm font-medium rounded-lg border border-gh-border bg-gh-hover hover:bg-gh-border text-gh-text transition">
+                        Batal
+                    </button>
+                    <button type="submit" id="btnSubmitUpload"
+                        class="px-4 py-2 text-sm font-medium rounded-lg bg-gh-green hover:bg-gh-greenHover text-white transition disabled:opacity-60">
+                        Upload Sekarang
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: HAPUS FILE ==================== -->
+    <div id="deleteModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-gh-surface border border-gh-border rounded-xl w-full max-w-md shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-gh-border flex items-center justify-between">
+                <h3 class="text-base font-semibold text-white">Hapus File</h3>
+                <button onclick="closeModal('deleteModal')" class="p-1.5 text-gh-muted hover:text-white rounded-lg hover:bg-gh-hover transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <form id="deleteForm" class="p-5 space-y-4">
+                <div class="p-3 rounded-lg bg-gh-red/10 border border-gh-red/40 text-sm text-gh-text">
+                    Yakin ingin menghapus file <strong id="deleteFileName" class="text-white font-mono break-all"></strong>?
+                </div>
+                <div>
+                    <label for="deleteCommitMsg" class="block text-xs font-medium text-gh-muted mb-1">Pesan Commit Penghapusan</label>
+                    <input type="text" id="deleteCommitMsg" required
+                        class="w-full bg-gh-bg border border-gh-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-gh-accent">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('deleteModal')"
+                        class="px-4 py-2 text-sm font-medium rounded-lg border border-gh-border bg-gh-hover hover:bg-gh-border text-gh-text transition">
+                        Batal
+                    </button>
+                    <button type="submit" id="btnConfirmDelete"
+                        class="px-4 py-2 text-sm font-medium rounded-lg bg-gh-red hover:bg-gh-redHover text-white transition disabled:opacity-60">
+                        Ya, Hapus File
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION CONTAINER ==================== -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+    <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+    <script>
+        // State Aplikasi
+        const state = {
+            token: sessionStorage.getItem('gh_pat') || '',
+            user: null,
+            repos: [],
+            currentRepo: '',   // format: "owner/repo"
+            currentBranch: '',
+            currentPath: '',   // "" adalah root
+            items: [],         // daftar file & folder di path saat ini
+            editorMode: 'edit', // 'edit' atau 'new'
+            activeFile: null,  // { path, sha, name }
+        };
+
+        // Helper: Toast Notification
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const colors = {
+                success: 'bg-emerald-900/95 border-emerald-500/60 text-emerald-100',
+                error: 'bg-red-950/95 border-red-500/60 text-red-100',
+                info: 'bg-gh-surface/95 border-gh-border text-gh-text',
+            };
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto toast-enter flex items-center justify-between gap-3 px-4 py-3 rounded-xl border shadow-lg text-sm backdrop-blur ${colors[type] || colors.info}`;
+            toast.innerHTML = `<span class="leading-snug">${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(10px)';
+                toast.style.transition = 'all 0.2s ease';
+                setTimeout(() => toast.remove(), 220);
+            }, 3500);
+        }
+
+        // Helper: Escape HTML untuk mencegah XSS
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[m]);
+        }
+
+        // Helper: Format ukuran file
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 B';
+            if (!bytes) return '-';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        // Helper: Encode UTF-8 string ke Base64
+        function utf8ToBase64(str) {
+            const bytes = new TextEncoder().encode(str);
+            let binary = '';
+            for (let i = 0; i < bytes.length; i++) {
+                binary += String.fromCharCode(bytes[i]);
+            }
+            return btoa(binary);
+        }
+
+        // Helper: Decode Base64 ke UTF-8 string
+        function base64ToUtf8(b64) {
+            const clean = b64.replace(/\s/g, '');
+            const binary = atob(clean);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            return new TextDecoder().decode(bytes);
+        }
+
+        // Helper: Encode path untuk URL GitHub API (preserve "/")
+        function encodeRepoPath(path) {
+            return path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+        }
+
+        // Helper: Wrapper Fetch GitHub REST API
+        async function ghFetch(endpoint, options = {}) {
+            const res = await fetch(`https://api.github.com${endpoint}`, {
+                ...options,
+                headers: {
+                    'Authorization': `Bearer ${state.token}`,
+                    'Accept': 'application/vnd.github+json',
+                    'X-GitHub-Api-Version': '2022-11-28',
+                    ...(options.headers || {})
+                }
+            });
+            if (!res.ok) {
+                let errMsg = `Error ${res.status}`;
+                try {
+                    const errData = await res.json();
+                    if (errData.message) errMsg = errData.message;
+                } catch (_) {}
+                throw new Error(errMsg);
+            }
+            if (res.status === 204) return null;
+            return res.json();
+        }
+
+        // Modal Controls
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+        }
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        // ==================== FITUR CARI DI ISI TEKS EDITOR ====================
+        const searchState = {
+            matches: [],
+            currentIndex: -1,
+            lastQuery: '',
+        };
+
+        function resetEditorSearch() {
+            searchState.matches = [];
+            searchState.currentIndex = -1;
+            searchState.lastQuery = '';
+            const input = document.getElementById('editorSearchInput');
+            const count = document.getElementById('editorSearchCount');
+            if (input) input.value = '';
+            if (count) count.textContent = '0/0';
+        }
+
+        function computeSearchMatches(query) {
+            const textarea = document.getElementById('editorContent');
+            const countEl = document.getElementById('editorSearchCount');
+            searchState.matches = [];
+            searchState.currentIndex = -1;
+            searchState.lastQuery = query;
+
+            if (!query) {
+                countEl.textContent = '0/0';
+                return;
+            }
+
+            const text = textarea.value.toLowerCase();
+            const q = query.toLowerCase();
+            let idx = text.indexOf(q);
+            while (idx !== -1) {
+                searchState.matches.push(idx);
+                idx = text.indexOf(q, idx + q.length);
+            }
+
+            if (searchState.matches.length === 0) {
+                countEl.textContent = '0/0';
+            } else {
+                searchState.currentIndex = 0;
+                countEl.textContent = `1/${searchState.matches.length}`;
+            }
+        }
+
+        function jumpToMatch(direction = 1) {
+            const input = document.getElementById('editorSearchInput');
+            const textarea = document.getElementById('editorContent');
+            const countEl = document.getElementById('editorSearchCount');
+            const query = input.value;
+
+            if (!query) {
+                resetEditorSearch();
+                return;
+            }
+
+            if (query !== searchState.lastQuery) {
+                computeSearchMatches(query);
+            } else if (searchState.matches.length > 0) {
+                searchState.currentIndex = (searchState.currentIndex + direction + searchState.matches.length) % searchState.matches.length;
+            }
+
+            if (searchState.matches.length === 0) {
+                countEl.textContent = '0/0';
+                return;
+            }
+
+            const start = searchState.matches[searchState.currentIndex];
+            const end = start + query.length;
+            countEl.textContent = `${searchState.currentIndex + 1}/${searchState.matches.length}`;
+
+            // Sorot & scroll ke posisi teks yang ditemukan
+            textarea.focus();
+            textarea.setSelectionRange(start, end);
+            const linesBefore = textarea.value.substring(0, start).split('\n').length - 1;
+            const computedStyle = getComputedStyle(textarea);
+            const lineHeight = parseFloat(computedStyle.lineHeight) || 20;
+            textarea.scrollTop = Math.max(0, linesBefore * lineHeight - textarea.clientHeight / 2);
+        }
+
+        document.getElementById('editorSearchInput').addEventListener('input', (e) => {
+            computeSearchMatches(e.target.value);
+        });
+
+        document.getElementById('editorSearchInput').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                jumpToMatch(e.shiftKey ? -1 : 1);
+            }
+        });
+
+        document.getElementById('btnSearchNext').addEventListener('click', () => jumpToMatch(1));
+        document.getElementById('btnSearchPrev').addEventListener('click', () => jumpToMatch(-1));
+
+        // ==================== AUTHENTICATION ====================
+        document.getElementById('toggleTokenVis').addEventListener('click', () => {
+            const input = document.getElementById('tokenInput');
+            input.type = input.type === 'password' ? 'text' : 'password';
+        });
+
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const token = document.getElementById('tokenInput').value.trim();
+            if (!token) return;
+            await connectWithToken(token);
+        });
+
+        document.getElementById('btnLogout').addEventListener('click', () => {
+            sessionStorage.removeItem('gh_pat');
+            state.token = '';
+            state.user = null;
+            state.repos = [];
+            state.currentRepo = '';
+            state.currentBranch = '';
+            state.currentPath = '';
+            document.getElementById('tokenInput').value = '';
+            document.getElementById('headerUser').classList.add('hidden');
+            document.getElementById('headerUser').classList.remove('flex');
+            document.getElementById('appView').classList.add('hidden');
+            document.getElementById('loginView').classList.remove('hidden');
+            showToast('Berhasil logout.', 'info');
+        });
+
+        async function connectWithToken(token) {
+            const btn = document.getElementById('btnLogin');
+            btn.disabled = true;
+            btn.innerHTML = `<span class="inline-block w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span><span>Memverifikasi...</span>`;
+            try {
+                state.token = token;
+                const user = await ghFetch('/user');
+                state.user = user;
+                sessionStorage.setItem('gh_pat', token);
+
+                // Tampilkan profil di header
+                document.getElementById('userAvatar').src = user.avatar_url;
+                document.getElementById('userLogin').textContent = user.login;
+                document.getElementById('headerUser').classList.remove('hidden');
+                document.getElementById('headerUser').classList.add('flex');
+
+                // Pindah ke dashboard
+                document.getElementById('loginView').classList.add('hidden');
+                document.getElementById('appView').classList.remove('hidden');
+
+                showToast(`Terhubung sebagai @${user.login}`, 'success');
+                await loadRepos();
+            } catch (err) {
+                state.token = '';
+                sessionStorage.removeItem('gh_pat');
+                showToast(`Gagal login: ${err.message}`, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<span>Hubungkan Akun</span>`;
+            }
+        }
+
+        // ==================== REPO & BRANCH ====================
+        async function loadRepos() {
+            const select = document.getElementById('repoSelect');
+            select.innerHTML = `<option value="">Memuat repository...</option>`;
+            try {
+                const repos = await ghFetch('/user/repos?sort=updated&per_page=100');
+                state.repos = repos;
+                if (repos.length === 0) {
+                    select.innerHTML = `<option value="">Tidak ada repository</option>`;
+                    return;
+                }
+                select.innerHTML = `<option value="">-- Pilih Repository --</option>` +
+                    repos.map(r => `<option value="${escapeHtml(r.full_name)}">${escapeHtml(r.full_name)} ${r.private ? '(Private)' : '(Public)'}</option>`).join('');
+            } catch (err) {
+                select.innerHTML = `<option value="">Gagal memuat repository</option>`;
+                showToast(`Gagal memuat repo: ${err.message}`, 'error');
+            }
+        }
+
+        document.getElementById('repoSelect').addEventListener('change', async (e) => {
+            const repoFull = e.target.value;
+            state.currentRepo = repoFull;
+            state.currentPath = '';
+            const branchSelect = document.getElementById('branchSelect');
+            const actionBtns = ['btnRefresh', 'btnOpenNewFile', 'btnOpenUpload'];
+
+            if (!repoFull) {
+                branchSelect.disabled = true;
+                branchSelect.innerHTML = `<option value="">Pilih repo terlebih dahulu</option>`;
+                actionBtns.forEach(id => document.getElementById(id).disabled = true);
+                renderBreadcrumb();
+                document.getElementById('fileListContainer').innerHTML = `<div class="py-12 text-center text-sm text-gh-muted">Silakan pilih repository di atas.</div>`;
+                document.getElementById('itemCount').textContent = '';
+                return;
+            }
+
+            branchSelect.disabled = true;
+            branchSelect.innerHTML = `<option value="">Memuat branch...</option>`;
+            try {
+                const repoObj = state.repos.find(r => r.full_name === repoFull);
+                const branches = await ghFetch(`/repos/${repoFull}/branches?per_page=100`);
+                const defaultBranch = repoObj ? repoObj.default_branch : (branches[0]?.name || 'main');
+
+                branchSelect.innerHTML = branches.map(b =>
+                    `<option value="${escapeHtml(b.name)}" ${b.name === defaultBranch ? 'selected' : ''}>${escapeHtml(b.name)}</option>`
+                ).join('');
+                branchSelect.disabled = false;
+                state.currentBranch = branchSelect.value;
+
+                actionBtns.forEach(id => document.getElementById(id).disabled = false);
+                await loadContents('');
+            } catch (err) {
+                showToast(`Gagal memuat branch: ${err.message}`, 'error');
+            }
+        });
+
+        document.getElementById('branchSelect').addEventListener('change', async (e) => {
+            state.currentBranch = e.target.value;
+            state.currentPath = '';
+            await loadContents('');
+        });
+
+        document.getElementById('btnRefresh').addEventListener('click', () => {
+            if (state.currentRepo) loadContents(state.currentPath);
+        });
+
+        // ==================== FILE EXPLORER ====================
+        async function loadContents(path = '') {
+            state.currentPath = path;
+            renderBreadcrumb();
+            const listEl = document.getElementById('fileListContainer');
+            const loadingEl = document.getElementById('loadingBar');
+            const countEl = document.getElementById('itemCount');
+
+            listEl.classList.add('hidden');
+            loadingEl.classList.remove('hidden');
+            countEl.textContent = '';
+
+            try {
+                const encodedPath = encodeRepoPath(path);
+                const url = `/repos/${state.currentRepo}/contents${encodedPath ? '/' + encodedPath : ''}?ref=${encodeURIComponent(state.currentBranch)}`;
+                const data = await ghFetch(url);
+                const items = Array.isArray(data) ? data : [data];
+
+                // Urutkan: folder dulu, lalu file secara alfabetis
+                items.sort((a, b) => {
+                    if (a.type === b.type) return a.name.localeCompare(b.name);
+                    return a.type === 'dir' ? -1 : 1;
+                });
+
+                state.items = items;
+                countEl.textContent = `${items.length} item`;
+                renderFileList();
+            } catch (err) {
+                listEl.innerHTML = `<div class="py-12 px-4 text-center text-sm text-gh-muted">Folder kosong atau gagal memuat: ${escapeHtml(err.message)}</div>`;
+                if (!err.message.includes('404')) {
+                    showToast(`Gagal memuat isi folder: ${err.message}`, 'error');
+                }
+            } finally {
+                loadingEl.classList.add('hidden');
+                listEl.classList.remove('hidden');
+            }
+        }
+
+        function renderBreadcrumb() {
+            const bc = document.getElementById('breadcrumb');
+            if (!state.currentRepo) {
+                bc.innerHTML = `<span class="text-gh-muted font-sans">Pilih repository untuk melihat isi file.</span>`;
+                return;
+            }
+            const repoName = state.currentRepo.split('/')[1];
+            let html = `<button onclick="loadContents('')" class="text-gh-accent hover:underline font-semibold">${escapeHtml(repoName)}</button>`;
+            const parts = state.currentPath.split('/').filter(Boolean);
+            let accum = '';
+            parts.forEach((part, idx) => {
+                accum += (accum ? '/' : '') + part;
+                const isLast = idx === parts.length - 1;
+                html += `<span class="text-gh-muted mx-1">/</span>`;
+                if (isLast) {
+                    html += `<span class="text-white font-semibold">${escapeHtml(part)}</span>`;
+                } else {
+                    const target = accum;
+                    html += `<button onclick="loadContents('${escapeHtml(target).replace(/'/g, "\\'")}')" class="text-gh-accent hover:underline">${escapeHtml(part)}</button>`;
+                }
+            });
+            bc.innerHTML = html;
+        }
+
+        function renderFileList() {
+            const listEl = document.getElementById('fileListContainer');
+            if (state.items.length === 0) {
+                listEl.innerHTML = `<div class="py-12 text-center text-sm text-gh-muted">Folder ini kosong.</div>`;
+                return;
+            }
+
+            let html = '';
+
+            // Tombol kembali ke folder induk (..)
+            if (state.currentPath) {
+                const parentParts = state.currentPath.split('/').filter(Boolean);
+                parentParts.pop();
+                const parentPath = parentParts.join('/');
+                html += `
+                <div class="px-4 py-2.5 hover:bg-gh-hover/70 transition flex items-center gap-3 cursor-pointer" onclick="loadContents('${escapeHtml(parentPath).replace(/'/g, "\\'")}')">
+                    <svg class="w-4 h-4 text-gh-accent shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3"/>
+                    </svg>
+                    <span class="text-sm font-mono text-gh-accent">..</span>
+                </div>`;
+            }
+
+            state.items.forEach((item, index) => {
+                const isDir = item.type === 'dir';
+                const icon = isDir
+                    ? `<svg class="w-4 h-4 text-gh-accent shrink-0" fill="currentColor" viewBox="0 0 20 20"><path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg>`
+                    : `<svg class="w-4 h-4 text-gh-muted shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>`;
+
+                html += `
+                <div class="px-4 py-2.5 hover:bg-gh-hover/70 transition flex items-center justify-between gap-3 group">
+                    <div class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer" onclick="handleItemClick(${index})">
+                        ${icon}
+                        <span class="text-sm font-mono truncate ${isDir ? 'text-white font-medium' : 'text-gh-text'} group-hover:text-gh-accent transition">${escapeHtml(item.name)}</span>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="text-xs text-gh-muted hidden sm:inline w-16 text-right font-mono">${isDir ? 'folder' : formatBytes(item.size)}</span>
+                        ${!isDir ? `
+                        <button onclick="openEditFile(${index})" title="Edit File"
+                            class="px-2.5 py-1 text-xs font-medium rounded-md border border-gh-border bg-gh-bg hover:border-gh-accent hover:text-gh-accent text-gh-text transition">
+                            Edit
+                        </button>
+                        <button onclick="openDeleteFile(${index})" title="Hapus File"
+                            class="px-2.5 py-1 text-xs font-medium rounded-md border border-gh-border bg-gh-bg hover:bg-gh-red hover:border-gh-red hover:text-white text-gh-muted transition">
+                            Hapus
+                        </button>
+                        ` : ''}
+                    </div>
+                </div>`;
+            });
+
+            listEl.innerHTML = html;
+        }
+
+        function handleItemClick(index) {
+            const item = state.items[index];
+            if (!item) return;
+            if (item.type === 'dir') {
+                loadContents(item.path);
+            } else {
+                openEditFile(index);
+            }
+        }
+
+        // ==================== EDIT & BUAT FILE BARU ====================
+        async function openEditFile(index) {
+            const item = state.items[index];
+            if (!item || item.type === 'dir') return;
+
+            state.editorMode = 'edit';
+            state.activeFile = item;
+            resetEditorSearch();
+
+            document.getElementById('editorTitle').textContent = 'Edit File';
+            document.getElementById('editorSubtitle').textContent = item.path;
+            document.getElementById('newFilePathGroup').classList.add('hidden');
+            document.getElementById('editorContent').value = 'Memuat isi file...';
+            document.getElementById('editorContent').disabled = true;
+            document.getElementById('editorCommitMsg').value = `Update ${item.name}`;
+            openModal('editorModal');
+
+            try {
+                const encoded = encodeRepoPath(item.path);
+                const data = await ghFetch(`/repos/${state.currentRepo}/contents/${encoded}?ref=${encodeURIComponent(state.currentBranch)}`);
+                state.activeFile = { ...item, sha: data.sha };
+                if (data.encoding === 'base64' && data.content !== undefined) {
+                    document.getElementById('editorContent').value = base64ToUtf8(data.content);
+                } else {
+                    document.getElementById('editorContent').value = '';
+                    showToast('File ini mungkin terlalu besar atau berformat biner.', 'info');
+                }
+            } catch (err) {
+                closeModal('editorModal');
+                showToast(`Gagal membuka file: ${err.message}`, 'error');
+            } finally {
+                document.getElementById('editorContent').disabled = false;
+            }
+        }
+
+        document.getElementById('btnOpenNewFile').addEventListener('click', () => {
+            state.editorMode = 'new';
+            state.activeFile = null;
+            resetEditorSearch();
+            document.getElementById('editorTitle').textContent = 'Buat File Baru';
+            document.getElementById('editorSubtitle').textContent = `Lokasi saat ini: /${state.currentPath}`;
+            document.getElementById('newFilePathGroup').classList.remove('hidden');
+            document.getElementById('editorFilePath').value = state.currentPath ? `${state.currentPath}/` : '';
+            document.getElementById('editorContent').value = '';
+            document.getElementById('editorContent').disabled = false;
+            document.getElementById('editorCommitMsg').value = 'Create new file via GitHub Assistant';
+            openModal('editorModal');
+        });
+
+        document.getElementById('editorForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btnSaveFile');
+            const content = document.getElementById('editorContent').value;
+            const message = document.getElementById('editorCommitMsg').value.trim();
+
+            let targetPath = '';
+            if (state.editorMode === 'edit') {
+                targetPath = state.activeFile.path;
+            } else {
+                targetPath = document.getElementById('editorFilePath').value.trim().replace(/^\/+/, '');
+                if (!targetPath) {
+                    showToast('Nama file/path wajib diisi.', 'error');
+                    return;
+                }
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Menyimpan...';
+
+            try {
+                const payload = {
+                    message,
+                    content: utf8ToBase64(content),
+                    branch: state.currentBranch,
+                };
+                if (state.editorMode === 'edit' && state.activeFile?.sha) {
+                    payload.sha = state.activeFile.sha;
+                }
+
+                await ghFetch(`/repos/${state.currentRepo}/contents/${encodeRepoPath(targetPath)}`, {
+                    method: 'PUT',
+                    body: JSON.stringify(payload),
+                });
+
+                closeModal('editorModal');
+                showToast(state.editorMode === 'edit' ? `Berhasil mengubah ${targetPath}` : `Berhasil membuat ${targetPath}`, 'success');
+                await loadContents(state.currentPath);
+            } catch (err) {
+                showToast(`Gagal menyimpan file: ${err.message}`, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Simpan & Commit';
+            }
+        });
+
+        // ==================== UPLOAD FILE ====================
+        document.getElementById('btnOpenUpload').addEventListener('click', () => {
+            document.getElementById('uploadForm').reset();
+            document.getElementById('uploadCommitMsg').value = 'Upload file via GitHub Assistant';
+            openModal('uploadModal');
+        });
+
+        document.getElementById('uploadFileInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const prefix = state.currentPath ? `${state.currentPath}/` : '';
+            document.getElementById('uploadTargetPath').value = `${prefix}${file.name}`;
+        });
+
+        document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fileInput = document.getElementById('uploadFileInput');
+            const file = fileInput.files[0];
+            if (!file) {
+                showToast('Pilih file terlebih dahulu.', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('btnSubmitUpload');
+            const prefix = state.currentPath ? `${state.currentPath}/` : '';
+            const targetPath = (document.getElementById('uploadTargetPath').value.trim() || `${prefix}${file.name}`).replace(/^\/+/, '');
+            const message = document.getElementById('uploadCommitMsg').value.trim();
+
+            btn.disabled = true;
+            btn.textContent = 'Mengupload...';
+
+            try {
+                // Baca file sebagai Base64 (aman untuk file teks maupun biner seperti gambar/zip)
+                const base64Content = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        const result = reader.result;
+                        resolve(result.split(',')[1]);
+                    };
+                    reader.onerror = () => reject(new Error('Gagal membaca file dari perangkat.'));
+                    reader.readAsDataURL(file);
+                });
+
+                // Cek apakah file sudah ada (untuk mendapatkan SHA jika overwrite)
+                let existingSha = null;
+                try {
+                    const existing = await ghFetch(`/repos/${state.currentRepo}/contents/${encodeRepoPath(targetPath)}?ref=${encodeURIComponent(state.currentBranch)}`);
+                    if (existing && existing.sha) existingSha = existing.sha;
+                } catch (_) {
+                    // File belum ada, abaikan
+                }
+
+                const payload = {
+                    message,
+                    content: base64Content,
+                    branch: state.currentBranch,
+                };
+                if (existingSha) payload.sha = existingSha;
+
+                await ghFetch(`/repos/${state.currentRepo}/contents/${encodeRepoPath(targetPath)}`, {
+                    method: 'PUT',
+                    body: JSON.stringify(payload),
+                });
+
+                closeModal('uploadModal');
+                showToast(`File ${targetPath} berhasil diupload!`, 'success');
+                await loadContents(state.currentPath);
+            } catch (err) {
+                showToast(`Upload gagal: ${err.message}`, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Upload Sekarang';
+            }
+        });
+
+        // ==================== HAPUS FILE ====================
+        function openDeleteFile(index) {
+            const item = state.items[index];
+            if (!item || item.type === 'dir') return;
+            state.activeFile = item;
+            document.getElementById('deleteFileName').textContent = item.path;
+            document.getElementById('deleteCommitMsg').value = `Delete ${item.name}`;
+            openModal('deleteModal');
+        }
+
+        document.getElementById('deleteForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!state.activeFile) return;
+
+            const btn = document.getElementById('btnConfirmDelete');
+            const message = document.getElementById('deleteCommitMsg').value.trim();
+            btn.disabled = true;
+            btn.textContent = 'Menghapus...';
+
+            try {
+                await ghFetch(`/repos/${state.currentRepo}/contents/${encodeRepoPath(state.activeFile.path)}`, {
+                    method: 'DELETE',
+                    body: JSON.stringify({
+                        message,
+                        sha: state.activeFile.sha,
+                        branch: state.currentBranch,
+                    }),
+                });
+                closeModal('deleteModal');
+                showToast(`File ${state.activeFile.name} berhasil dihapus.`, 'success');
+                await loadContents(state.currentPath);
+            } catch (err) {
+                showToast(`Gagal menghapus file: ${err.message}`, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Ya, Hapus File';
+            }
+        });
+
+        // ==================== AUTO-LOGIN JIKA TOKEN ADA DI SESSION ====================
+        window.addEventListener('DOMContentLoaded', () => {
+            if (state.token) {
+                connectWithToken(state.token);
+            }
+        });
+    </script>
+</body>
+</html>
